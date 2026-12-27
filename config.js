@@ -18,9 +18,9 @@
 
   window.SHOP_CONFIG = {
     // ---- Identity ----
-    shopName: 'Aurora Lane',
+    shopName: 'Ethnic Grace',
     tagline: 'Everyday style, delivered island-wide',
-    logoUrl: '',              // empty = circle with the first letter of shopName
+    logoUrl: 'logo.jpeg',              // empty = circle with the first letter of shopName
     themeColor: '#0f766e',    // hex colour; text colour adjusts automatically
 
     // ---- Money and orders ----
