@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Shop Dashboard</title>
+<style>
+:root{--theme:#0f766e;--on-theme:#fff;--ink:#17181c;--muted:#666b76;--line:#e4e4e9;--bg:#f4f4f6}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--theme);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:14px}
+.top{background:var(--theme);color:var(--on-theme)}
+.top .wrap{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top h1{font-size:17px}
+.top a,.top button{color:inherit;background:none;border:1px solid currentColor;border-radius:8px;padding:6px 12px;font-size:13px;text-decoration:none}
+.top nav{display:flex;gap:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{font-size:16px;margin-bottom:12px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:10px}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],select,textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:400;background:#fff}
+textarea{resize:vertical}
+.check{display:flex;align-items:center;gap:8px}
+.check input{width:20px;height:20px;accent-color:var(--theme)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px}
+.primary{background:var(--theme);border-color:var(--theme);color:var(--on-theme)}
+.danger{color:#b91c1c;border-color:#fecaca}
+.buttons{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);font-weight:400}
+.alert{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin-bottom:14px;font-size:14px}
+#login{max-width:360px;margin:8vh auto}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #c7c7d1;border-radius:14px;min-height:170px;text-align:center;padding:12px;cursor:pointer;margin-bottom:12px;color:var(--muted)}
+.drop.over{border-color:var(--theme);background:#f0fdfa}
+.drop img{max-width:100%;max-height:240px;border-radius:10px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{border-color:var(--theme)}
+.columns{display:grid;gap:14px;align-items:start}
+@media(min-width:820px){.columns{grid-template-columns:400px 1fr}}
+.columns .card{margin:0}
+.product{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.thumb{width:68px;height:68px;border-radius:10px;object-fit:cover;background:#eee;flex:none}
+.info{flex:1;min-width:0}
+.info b{display:block}
+.meta{font-size:12px;color:var(--muted)}
+.tag{display:inline-block;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700;background:#e0f2fe;color:#075985}
+.tag.in{background:#dcfce7;color:#14532d}
+.tag.out{background:#27272a;color:#fff}
+.product .buttons{margin-top:8px;gap:6px}
+.product .btn{padding:6px 10px;font-size:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,10px);background:#18181b;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;width:max-content;max-width:calc(100% - 32px);z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <h1 id="title">Shop Dashboard</h1>
+    <nav>
+      <a href="./" target="_blank" rel="noopener">View shop</a>
+      <button id="signOut" type="button" hidden>Sign Out</button>
+    </nav>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="alert" id="alert" role="alert" hidden></div>
+
+  <form class="card" id="login" hidden>
+    <h2>Owner login</h2>
+    <label>Email<input type="email" id="email" autocomplete="username" required></label>
+    <label>Password<input type="password" id="password" autocomplete="current-password" required></label>
+    <button class="btn primary" style="width:100%">Sign In</button>
+  </form>
+
+  <div id="dashboard" hidden>
+    <form class="card" id="bannerForm">
+      <h2>Store Announcement Banner</h2>
+      <label>Banner text<input type="text" id="bannerText" maxlength="160" placeholder="Christmas Sale: Up to 30% Off!"></label>
+      <label class="check"><input type="checkbox" id="bannerActive"> Active (show on the shop)</label>
+      <button class="btn primary">Save banner</button>
+    </form>
+
+    <div class="columns">
+      <form class="card" id="productForm" novalidate>
+        <h2 id="formTitle">Add Product</h2>
+
+        <label class="drop" id="drop">
+          <img id="preview" alt="Photo preview" hidden>
+          <span id="dropText">📷 Drag a photo here, or tap to choose</span>
+          <span class="hint">JPG, PNG or WebP. Resized automatically and uploaded when you save.</span>
+          <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+        </label>
+
+        <label>Product Name *<input type="text" id="name" maxlength="120" required></label>
+        <label>Item Code / SKU <span class="hint">(leave blank to auto-generate)</span><input type="text" id="itemCode" maxlength="40"></label>
+        <label>Category<select id="category"></select></label>
+        <label id="newCategoryWrap" hidden>New category name<input type="text" id="newCategory" maxlength="40"></label>
+        <label>Offer Badge <span class="hint">(optional)</span><input type="text" id="offerLabel" maxlength="30" placeholder="Christmas Offer, Best Sale, 20% Off"></label>
+        <div class="two">
+          <label>Current Price *<input type="number" id="price" min="0" step="0.01" inputmode="decimal" required></label>
+          <label>Original / Cut Price<input type="number" id="originalPrice" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+        <label>Description<textarea id="description" rows="3" maxlength="600"></textarea></label>
+        <label class="check"><input type="checkbox" id="inStock" checked> In Stock</label>
+
+        <div class="buttons">
+          <button class="btn primary" id="saveBtn">Save product</button>
+          <button class="btn" type="button" id="cancelBtn" hidden>Cancel edit</button>
+        </div>
+      </form>
+
+      <section class="card">
+        <h2>Products (<span id="total">0</span>)</h2>
+        <input type="search" id="filter" placeholder="Find by name or code" aria-label="Find a product">
+        <div id="list" style="margin-top:10px"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>
+(async function () {
+  'use strict';
+
+  const { cfg, isConfigured, esc, safeUrl, money, normalize, caption,
+          copyText, downloadImage, toast, loadSupabase } = window.Shop;
+  const BUCKET = 'product-images';
+  const NEW_CATEGORY = '__new__';
+  const $ = (id) => document.getElementById(id);
+
+  let sb;
+  let products = [];
+  let editing = null;      // product being edited, or null when adding
+  let photoFile = null;    // newly chosen photo, not yet uploaded
+  let previewUrl = '';
+  let shownUser = null;
+
+  $('title').textContent = `${cfg.shopName} Dashboard`;
+  document.title = `${cfg.shopName} Dashboard`;
+
+  function showAlert(message) {
+    $('alert').textContent = message;
+    $('alert').hidden = !message;
+  }
+
+  if (!isConfigured()) {
+    showAlert('Demo mode: add supabaseUrl and supabaseAnonKey to config.js to use the dashboard (see README.md).');
+    return;
+  }
+
+  try {
+    const lib = await loadSupabase();
+    sb = lib.createClient(cfg.supabaseUrl.trim(), cfg.supabaseAnonKey.trim());
+  } catch (e) {
+    showAlert('Could not connect. Check your internet connection and the Supabase URL, then refresh.');
+    return;
+  }
+
+  const explain = (error) => {
+    const message = (error && error.message) || 'Something went wrong';
+    if (/row-level security|permission denied|unauthorized/i.test(message)) {
+      return 'Not allowed. Run the "make this user the shop owner" SQL in README.md, then sign out and in again.';
+    }
+    if (/duplicate key|unique/i.test(message)) return 'That item code is already used by another product.';
+    return message;
+  };
+
+  // Runs an action while its button is disabled, and reports any error
+  async function busy(button, work) {
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await work(); } catch (e) { toast(explain(e)); } finally { button.disabled = false; }
+  }
+
+  // Database rules can silently match 0 rows, so always confirm something changed
+  function changed({ data, error }) {
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('permission denied');
+    return data[0];
+  }
+
+  /* ---- authentication ---- */
+  function setSession(session) {
+    const user = session ? session.user : null;
+    $('login').hidden = !!user;
+    $('dashboard').hidden = !user;
+    $('signOut').hidden = !user;
+    if (!user) { shownUser = null; showAlert(''); return; }
+    if (user.id === shownUser) return; // token refresh: keep the form as it is
+    shownUser = user.id;
+    const isOwner = user.app_metadata && user.app_metadata.role === 'owner';
+    showAlert(isOwner ? '' : 'This login is not marked as the shop owner, so changes will be refused. See README.md step 3, then sign out and in again.');
+    resetForm();
+    loadBanner();
+    loadProducts();
+  }
+
+  // setTimeout: calling Supabase directly inside this callback can freeze the client
+  sb.auth.onAuthStateChange((event, session) => setTimeout(() => setSession(session), 0));
+
+  $('login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(e.submitter || $('login').querySelector('button'), async () => {
+      const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      if (error) throw error;
+      $('password').value = '';
+    });
+  });
+
+  $('signOut').addEventListener('click', () => sb.auth.signOut());
+
+  /* ---- banner ---- */
+  async function loadBanner() {
+    const { data, error } = await sb.from('store_settings').select('*').eq('id', 1).maybeSingle();
+    if (error) { toast(explain(error)); return; }
+    $('bannerText').value = (data && data.banner_text) || '';
+    $('bannerActive').checked = !!(data && data.banner_active);
+  }
+
+  $('bannerForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy(e.submitter || $('bannerForm').querySelector('button'), async () => {
+      changed(await sb.from('store_settings').upsert({
+        id: 1,
+        banner_text: $('bannerText').value.trim(),
+        banner_active: $('bannerActive').checked
+      }).select());
+      toast('Banner saved');
+    });
+  });
+
+  /* ---- photo ---- */
+  function setPreview(src) {
+    $('preview').src = src || '';
+    $('preview').hidden = !src;
+    $('dropText').textContent = src ? 'Tap or drop to replace the photo' : '📷 Drag a photo here, or tap to choose';
+  }
+
+  function choosePhoto(file) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Please choose a JPG, PNG or WebP photo'); return; }
+    photoFile = file;
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    setPreview(previewUrl);
+  }
+
+  $('photo').addEventListener('change', (e) => choosePhoto(e.target.files[0]));
+  ['dragenter', 'dragover'].forEach((type) => $('drop').addEventListener(type, (e) => {
+    e.preventDefault();
+    $('drop').classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach((type) => $('drop').addEventListener(type, (e) => {
+    e.preventDefault();
+    $('drop').classList.remove('over');
+  }));
+  $('drop').addEventListener('drop', (e) => choosePhoto(e.dataTransfer.files[0]));
+  // Stop the browser opening a photo that misses the box
+  ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
+
+  // Shrink to max 1200px JPEG so the shop stays fast and free storage lasts
+  async function compress(file) {
+    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const scale = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return new Promise((resolve, reject) => canvas.toBlob(
+      (blob) => blob ? resolve(blob) : reject(new Error('Could not read that photo')), 'image/jpeg', 0.84));
+  }
+
+  async function uploadPhoto(file) {
+    const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await sb.storage.from(BUCKET)
+      .upload(path, await compress(file), { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw error;
+    return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  async function removePhoto(url) {
+    const marker = `/storage/v1/object/public/${BUCKET}/`;
+    if (!url || !url.includes(marker)) return;
+    await sb.storage.from(BUCKET).remove([decodeURIComponent(url.split(marker)[1])]);
+  }
+
+  /* ---- product form ---- */
+  function fillCategories(selected) {
+    const names = new Map();
+    [...(cfg.defaultCategories || []), ...products.map((p) => p.category), selected].forEach((c) => {
+      if (c && !names.has(c.toLowerCase())) names.set(c.toLowerCase(), c);
+    });
+    $('category').innerHTML = '<option value="">No category</option>' +
+      [...names.values()].map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+      `<option value="${NEW_CATEGORY}">➕ Type a new category…</option>`;
+    $('category').value = selected ? names.get(selected.toLowerCase()) : '';
+    $('newCategoryWrap').hidden = true;
+  }
+
+  $('category').addEventListener('change', () => {
+    const isNew = $('category').value === NEW_CATEGORY;
+    $('newCategoryWrap').hidden = !isNew;
+    if (isNew) $('newCategory').focus();
+  });
+
+  function resetForm() {
+    editing = null;
+    photoFile = null;
+    $('productForm').reset();
+    setPreview('');
+    fillCategories('');
+    $('formTitle').textContent = 'Add Product';
+    $('saveBtn').textContent = 'Save product';
+    $('cancelBtn').hidden = true;
+  }
+
+  function editProduct(p) {
+    resetForm();
+    editing = p;
+    $('name').value = p.name;
+    $('itemCode').value = p.item_code;
+    fillCategories(p.category);
+    $('offerLabel').value = p.offer_label;
+    $('price').value = p.price;
+    $('originalPrice').value = p.original_price == null ? '' : p.original_price;
+    $('description').value = p.description;
+    $('inStock').checked = p.in_stock;
+    setPreview(safeUrl(p.image_url));
+    $('formTitle').textContent = 'Edit Product';
+    $('saveBtn').textContent = 'Update product';
+    $('cancelBtn').hidden = false;
+    $('productForm').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  $('cancelBtn').addEventListener('click', resetForm);
+
+  function newItemCode() {
+    const prefix = (String(cfg.shopName).match(/\b[a-z0-9]/gi) || ['S', 'K']).join('').slice(0, 3).toUpperCase();
+    return `${prefix}-${Date.now().toString(36).slice(-4).toUpperCase()}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
+  }
+
+  $('productForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('saveBtn'), async () => {
+      const name = $('name').value.trim();
+      const price = Number($('price').value);
+      const original = $('originalPrice').value === '' ? null : Number($('originalPrice').value);
+      if (!name) { toast('Enter the product name'); $('name').focus(); return; }
+      if ($('price').value === '' || !(price >= 0)) { toast('Enter the current price'); $('price').focus(); return; }
+      if (original !== null && !(original > price)) {
+        toast('Original price must be higher than the current price, or left blank');
+        $('originalPrice').focus();
+        return;
+      }
+
+      const current = editing;
+      const category = $('category').value === NEW_CATEGORY ? $('newCategory').value.trim() : $('category').value;
+      const row = {
+        item_code: $('itemCode').value.trim() || newItemCode(),
+        name,
+        category,
+        offer_label: $('offerLabel').value.trim(),
+        price,
+        original_price: original,
+        description: $('description').value.trim(),
+        in_stock: $('inStock').checked
+      };
+
+      $('saveBtn').textContent = 'Saving…';
+      let uploaded = '';
+      try {
+        if (photoFile) row.image_url = uploaded = await uploadPhoto(photoFile);
+        const query = current
+          ? sb.from('products').update(row).eq('id', current.id)
+          : sb.from('products').insert(row);
+        changed(await query.select());
+      } catch (error) {
+        if (uploaded) await removePhoto(uploaded); // don't leave unused files behind
+        $('saveBtn').textContent = current ? 'Update product' : 'Save product';
+        throw error;
+      }
+      if (uploaded && current) await removePhoto(current.image_url);
+      toast(current ? 'Product updated' : 'Product added');
+      resetForm();
+      await loadProducts();
+    });
+  });
+
+  /* ---- product list ---- */
+  async function loadProducts() {
+    const { data, error } = await sb.from('products').select('*').order('created_at', { ascending: false });
+    if (error) { toast(explain(error)); return; }
+    products = data.map(normalize);
+    if (!editing) {
+      const chosen = $('category').value;
+      fillCategories(chosen === NEW_CATEGORY ? '' : chosen);
+    }
+    renderList();
+  }
+
+  function renderList() {
+    const q = $('filter').value.trim().toLowerCase();
+    const rows = products.filter((p) => `${p.name} ${p.item_code}`.toLowerCase().includes(q));
+    $('total').textContent = products.length;
+    $('list').innerHTML = rows.length ? rows.map((p) => `
+      <div class="product" data-id="${esc(p.id)}">
+        ${safeUrl(p.image_url) ? `<img class="thumb" src="${esc(safeUrl(p.image_url))}" alt="" loading="lazy">` : '<div class="thumb"></div>'}
+        <div class="info">
+          <b>${esc(p.name)}</b>
+          <p class="meta">${esc([p.item_code, p.category].filter(Boolean).join(' · '))}</p>
+          <p>${esc(money(p.price))} ${p.original_price > p.price ? `<s class="meta">${esc(money(p.original_price))}</s>` : ''}</p>
+          <span class="tag ${p.in_stock ? 'in' : 'out'}">${p.in_stock ? 'In Stock' : 'Out of Stock'}</span>
+          ${p.offer_label ? `<span class="tag">${esc(p.offer_label)}</span>` : ''}
+          <div class="buttons">
+            <button class="btn" data-act="edit">Edit</button>
+            <button class="btn" data-act="stock">${p.in_stock ? 'Mark Out of Stock' : 'Mark In Stock'}</button>
+            <button class="btn" data-act="share">Share to Social</button>
+            <button class="btn danger" data-act="delete">Delete</button>
+          </div>
+        </div>
+      </div>`).join('')
+      : `<p class="meta">${products.length ? 'No match.' : 'No products yet. Add your first one.'}</p>`;
+  }
+
+  $('filter').addEventListener('input', renderList);
+
+  $('list').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-act]');
+    if (!button) return;
+    const p = products.find((x) => x.id === button.closest('.product').dataset.id);
+    if (!p) return;
+
+    if (button.dataset.act === 'edit') editProduct(p);
+
+    if (button.dataset.act === 'stock') busy(button, async () => {
+      changed(await sb.from('products').update({ in_stock: !p.in_stock }).eq('id', p.id).select());
+      if (editing && editing.id === p.id) $('inStock').checked = !p.in_stock;
+      toast(p.in_stock ? 'Marked Out of Stock' : 'Marked In Stock');
+      await loadProducts();
+    });
+
+    if (button.dataset.act === 'share') busy(button, async () => {
+      const copied = await copyText(caption(p)); // copy first, while the tap is still "fresh"
+      const saved = p.image_url ? await downloadImage(p) : false;
+      toast(copied ? (saved ? 'Caption copied and photo downloaded' : 'Caption copied') : 'Could not copy the caption');
+    });
+
+    if (button.dataset.act === 'delete') {
+      if (!confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+      busy(button, async () => {
+        changed(await sb.from('products').delete().eq('id', p.id).select());
+        await removePhoto(p.image_url);
+        if (editing && editing.id === p.id) resetForm();
+        toast('Product deleted');
+        await loadProducts();
+      });
+    }
+  });
+})();
+</script>
+</body>
+</html>
