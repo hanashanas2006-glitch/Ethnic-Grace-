@@ -44,8 +44,8 @@
     defaultCategories: ['Best Sales', 'Offers', "Women's", "Men's"],
 
     // ---- Supabase (leave empty to run in demo mode) ----
-    supabaseUrl: '',      // e.g. https://abcdxyz.supabase.co
-    supabaseAnonKey: '',  // the "publishable" key (sb_publishable_...) or legacy anon key.
+    supabaseUrl: 'https://eroecwasstnwdbmjeniq.supabase.co',      // e.g. https://abcdxyz.supabase.co
+    supabaseAnonKey: 'sb_publishable__d0mdu9Ij_cPEGIs2LRDKg_g9zZfqLK',  // the "publishable" key (sb_publishable_...) or legacy anon key.
                           // NEVER put a secret or service_role key here.
 
     // ---- Sample products (shown until Supabase is connected, or if it is unreachable) ----
