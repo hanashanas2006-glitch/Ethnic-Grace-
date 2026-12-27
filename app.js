@@ -36,7 +36,14 @@
   const discount = (p) => (p.original_price && p.original_price > p.price)
     ? Math.round((1 - p.price / p.original_price) * 100) : 0;
 
+  // All photos of a product. Old products that only have image_url still work.
+  function photoList(p) {
+    const list = (Array.isArray(p.image_urls) ? p.image_urls : []).filter((u) => typeof u === 'string' && u.trim());
+    return list.length ? list : (p.image_url ? [p.image_url] : []);
+  }
+
   function normalize(p) {
+    const images = photoList(p);
     return {
       id: String(p.id),
       item_code: p.item_code || '',
@@ -46,7 +53,8 @@
       price: Number(p.price) || 0,
       original_price: p.original_price == null || p.original_price === '' ? null : Number(p.original_price),
       description: p.description || '',
-      image_url: p.image_url || '',
+      image_url: images[0] || '', // main photo: WhatsApp, cart and sharing use this
+      image_urls: images,
       in_stock: p.in_stock !== false,
       created_at: p.created_at || ''
     };
@@ -282,13 +290,140 @@
       : `<div class="noimg" aria-hidden="true">${esc(Array.from(p.name)[0])}</div>`;
   }
 
+  /* ---- photo slider (used by the cards and the gallery) ---- */
+  const photosOf = (p) => p.image_urls.map(safeUrl).filter(Boolean);
+  const position = (track) => Math.round(track.scrollLeft / (track.clientWidth || 1));
+
+  // Extra photos are downloaded only when the customer gets close to them
+  function hydrate(track, i) {
+    [i - 1, i, i + 1].forEach((n) => {
+      const img = track.children[n] && track.children[n].querySelector('img[data-src]');
+      if (img) { img.src = img.dataset.src; img.removeAttribute('data-src'); }
+    });
+  }
+
+  function showCount(track, i) {
+    const total = track.children.length;
+    if (track.id === 'gTrack') {
+      viewIndex = i;
+      $('gCount').textContent = `${i + 1} / ${total}`;
+      [...$('gThumbs').children].forEach((t, n) => t.setAttribute('aria-current', n === i));
+      const thumb = $('gThumbs').children[i];
+      if (thumb) $('gThumbs').scrollLeft = thumb.offsetLeft - ($('gThumbs').clientWidth - thumb.clientWidth) / 2;
+      return;
+    }
+    const badge = track.parentElement.querySelector('.shots');
+    if (badge) badge.textContent = `${i + 1}/${total}`;
+  }
+
+  function showPhoto(track, i, instant) {
+    hydrate(track, i);
+    if (i !== position(track)) track.dataset.target = i;
+    track.scrollTo({ left: i * track.clientWidth, behavior: instant ? 'instant' : 'auto' });
+    showCount(track, i);
+  }
+
+  function stepPhoto(track, delta) {
+    const total = track.children.length;
+    const from = track.dataset.target ? Number(track.dataset.target) : position(track);
+    showPhoto(track, (from + delta + total) % total);
+  }
+
+  function onPhotoScroll(e) {
+    const track = e.target;
+    if (!track.classList || !track.classList.contains('track') || !track.clientWidth) return;
+    const i = position(track);
+    if (track.dataset.target) {
+      if (Number(track.dataset.target) !== i) return; // still gliding to the chosen photo
+      delete track.dataset.target;
+    }
+    hydrate(track, i);
+    showCount(track, i);
+  }
+
+  // A finger or mouse on the photo takes over from any arrow animation
+  function releaseTarget(e) {
+    const track = e.target.closest('.track');
+    if (track) delete track.dataset.target;
+  }
+
+  const arrows = `
+    <button class="nav prev" data-act="prev" aria-label="Previous photo">‹</button>
+    <button class="nav next" data-act="next" aria-label="Next photo">›</button>`;
+
+  function cardPhotos(p) {
+    const shots = photosOf(p);
+    if (!shots.length) return photo(p, true);
+    const total = shots.length;
+    const slides = shots.map((src, i) => `
+      <button class="slide" data-act="view" data-i="${i}"${i ? ' tabindex="-1"' : ''} aria-label="View photo ${i + 1} of ${total}: ${esc(p.name)}">
+        <img ${i ? `data-src="${esc(src)}" alt=""` : `src="${esc(src)}" alt="${esc(p.name)}" loading="lazy"`} width="600" height="600" decoding="async">
+      </button>`).join('');
+    return `<div class="track">${slides}</div>${total > 1 ? `${arrows}<span class="badge shots">1/${total}</span>` : ''}`;
+  }
+
+  /* ---- full-screen gallery ---- */
+  let viewing = null; // id of the product open in the gallery
+  let viewIndex = 0;  // photo showing now (a closed dialog can no longer be measured)
+
+  function openGallery(p, start) {
+    const shots = photosOf(p);
+    viewing = p.id;
+    $('gallery').classList.toggle('single', shots.length < 2);
+    $('gName').textContent = p.name;
+    $('gTrack').innerHTML = shots.map((src, i) => `
+      <div class="slide"><img data-src="${esc(src)}" alt="${esc(p.name)}, photo ${i + 1}" decoding="async"></div>`).join('');
+    $('gThumbs').innerHTML = shots.length > 1 ? shots.map((src, i) => `
+      <button data-i="${i}" aria-label="Show photo ${i + 1}"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></button>`).join('') : '';
+    delete $('gTrack').dataset.target;
+    $('gallery').showModal();
+    document.body.classList.add('locked');
+    showPhoto($('gTrack'), start, true);
+  }
+
+  // Leave the card showing the photo the customer was last looking at
+  function onGalleryClose() {
+    document.body.classList.remove('locked');
+    const card = [...$('grid').querySelectorAll('.card')].find((c) => c.dataset.id === viewing);
+    const track = card && card.querySelector('.track');
+    if (track) showPhoto(track, viewIndex, true);
+  }
+
+  function bindPhotoEvents() {
+    $('grid').addEventListener('scroll', onPhotoScroll, { capture: true, passive: true });
+    $('gTrack').addEventListener('scroll', onPhotoScroll, { passive: true });
+    ['pointerdown', 'wheel'].forEach((type) => {
+      $('grid').addEventListener(type, releaseTarget, { passive: true });
+      $('gallery').addEventListener(type, releaseTarget, { passive: true });
+    });
+    // Start loading the second photo as soon as a finger or mouse reaches the first
+    $('grid').addEventListener('pointerover', (e) => {
+      const box = e.target.closest('.photo');
+      const track = box && box.querySelector('.track');
+      if (track) hydrate(track, position(track));
+    });
+    $('gallery').addEventListener('click', (e) => {
+      const thumb = e.target.closest('#gThumbs [data-i]');
+      if (thumb) showPhoto($('gTrack'), Number(thumb.dataset.i));
+      const arrow = e.target.closest('[data-act]');
+      if (arrow) stepPhoto($('gTrack'), arrow.dataset.act === 'next' ? 1 : -1);
+    });
+    $('gallery').addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      stepPhoto($('gTrack'), e.key === 'ArrowRight' ? 1 : -1);
+    });
+    $('gClose').addEventListener('click', () => $('gallery').close());
+    $('gallery').addEventListener('close', onGalleryClose);
+  }
+
   function cardHtml(p) {
     const off = discount(p);
     const disabled = p.in_stock ? '' : ' disabled';
     return `
       <article class="card${p.in_stock ? '' : ' sold'}" data-id="${esc(p.id)}">
         <div class="photo">
-          ${photo(p, true)}
+          ${cardPhotos(p)}
           ${p.offer_label ? `<span class="badge offer">${esc(p.offer_label)}</span>` : ''}
           ${off > 0 ? `<span class="badge pct">-${off}%</span>` : ''}
           <span class="badge stock${p.in_stock ? '' : ' out'}">${p.in_stock ? 'In Stock' : 'Out of Stock'}</span>
@@ -460,7 +595,12 @@
       if (button.dataset.act === 'order') openWhatsApp(orderMessage(p));
       if (button.dataset.act === 'add') addToCart(p);
       if (button.dataset.act === 'share') openShare(p);
+      if (button.dataset.act === 'view') openGallery(p, Number(button.dataset.i));
+      if (button.dataset.act === 'prev' || button.dataset.act === 'next') {
+        stepPhoto(button.closest('.photo').querySelector('.track'), button.dataset.act === 'next' ? 1 : -1);
+      }
     });
+    bindPhotoEvents();
 
     $('cartBtn').addEventListener('click', () => setCartOpen(true));
     $('closeCart').addEventListener('click', () => setCartOpen(false));
