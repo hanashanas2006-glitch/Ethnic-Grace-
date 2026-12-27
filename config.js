@@ -25,17 +25,17 @@
 
     // ---- Money and orders ----
     currency: 'LKR',
-    whatsappNumber: '94771234567', // CHANGE THIS: digits only, with country code
+    whatsappNumber: '94751155107', // CHANGE THIS: digits only, with country code
 
     // ---- Visit us ----
-    address: '123 Galle Road, Colombo 03, Sri Lanka',
-    googleMapsLink: 'https://maps.google.com/?q=Galle+Road+Colombo+03',
-    openingHours: 'Mon - Sat: 9.00 AM - 7.00 PM',
+    address: 'Wattala, Colombo , Sri Lanka',
+  //  googleMapsLink: 'https://maps.google.com/?q=Galle+Road+Colombo+03',
+    openingHours: 'Mon - Sun: 9.00 AM - 7.00 PM',
 
     // ---- Social (leave '' to hide) ----
     socialLinks: {
-      instagram: 'https://instagram.com/',
-      facebook: 'https://facebook.com/',
+      instagram: 'https://www.instagram.com/velmora.byaflah?fqnt=anU3dm53a3U0b24y',
+      facebook: 'https://www.facebook.com/share/1GbyLeMsx6/',
       tiktok: ''
     },
     hashtags: '#SriLanka #ShopLocal',
