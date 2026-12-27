@@ -236,7 +236,11 @@
     if (safeUrl(cfg.logoUrl)) {
       const img = new Image();
       img.alt = `${name} logo`;
-      img.onload = () => logo.replaceChildren(img);
+      img.onload = () => {
+        logo.replaceChildren(img);
+        const small = document.querySelector('.f-logo');
+        if (small) small.replaceChildren(img.cloneNode());
+      };
       img.src = safeUrl(cfg.logoUrl);
     }
 
@@ -246,12 +250,33 @@
       .map(([label, url]) => `<a href="${esc(publicUrl(url))}" target="_blank" rel="noopener">${socialIcon(label)}${label}</a>`)
       .join('');
 
+    const icon = (paths) =>
+      `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    const line = (paths, text) => (text ? `<p class="f-line">${icon(paths)}<span>${esc(text)}</span></p>` : '');
+    const maps = publicUrl(cfg.googleMapsLink);
+    const number = String(cfg.whatsappNumber || '').replace(/\D/g, '');
+    const chat = number && `https://wa.me/${number}?text=${encodeURIComponent(`Hello ${name}! I have a question.`)}`;
+
+    const visit = cfg.address || cfg.openingHours || maps ? `
+      <div class="f-col">
+        <h3>Visit us</h3>
+        ${line('<path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>', cfg.address)}
+        ${line('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cfg.openingHours)}
+        ${maps ? `<a class="f-map" href="${esc(maps)}" target="_blank" rel="noopener">Get directions →</a>` : ''}
+      </div>` : '';
+
     $('footer').innerHTML = `
-      <h2>${esc(name)}</h2>
-      ${cfg.address ? `<p>📍 ${esc(cfg.address)}</p>` : ''}
-      ${cfg.openingHours ? `<p>🕘 ${esc(cfg.openingHours)}</p>` : ''}
-      ${publicUrl(cfg.googleMapsLink) ? `<p><a href="${esc(publicUrl(cfg.googleMapsLink))}" target="_blank" rel="noopener">Open in Google Maps</a></p>` : ''}
-      ${links ? `<div class="socials">${links}</div>` : ''}`;
+      <div class="f-grid">
+        <div class="f-col">
+          <div class="f-logo">${esc(initial)}</div>
+          <h2>${esc(name)}</h2>
+          ${cfg.tagline ? `<p class="f-tag">${esc(cfg.tagline)}</p>` : ''}
+          ${chat ? `<a class="f-wa" href="${esc(chat)}" target="_blank" rel="noopener">${icon('<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 21l2.2-5.4A8.4 8.4 0 1 1 21 11.5Z"/>')}Chat on WhatsApp</a>` : ''}
+        </div>
+        ${visit}
+        ${links ? `<div class="f-col"><h3>Follow us</h3><div class="socials">${links}</div></div>` : ''}
+      </div>
+      <p class="f-copy">© ${new Date().getFullYear()} ${esc(name)}. All rights reserved.</p>`;
   }
 
   /* ---- catalogue ---- */
