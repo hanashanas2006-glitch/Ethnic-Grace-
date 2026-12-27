@@ -35,11 +35,18 @@ textarea{resize:vertical}
 .hint{font-size:12px;color:var(--muted);font-weight:400}
 .alert{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:12px;margin-bottom:14px;font-size:14px}
 #login{max-width:360px;margin:8vh auto}
-.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #c7c7d1;border-radius:14px;min-height:170px;text-align:center;padding:12px;cursor:pointer;margin-bottom:12px;color:var(--muted)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:2px dashed #c7c7d1;border-radius:14px;min-height:110px;text-align:center;padding:12px;cursor:pointer;margin-bottom:12px;color:var(--muted)}
 .drop.over{border-color:var(--theme);background:#f0fdfa}
-.drop img{max-width:100%;max-height:240px;border-radius:10px}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
 .drop:focus-within{border-color:var(--theme)}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:12px}
+.shot{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shot.main{border-color:var(--theme);box-shadow:0 0 0 1px var(--theme)}
+.shot img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#eee}
+.shot button{border:0;font-weight:700}
+.shot .remove{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;font-size:18px;line-height:1}
+.shot .set,.shot .is-main{padding:7px 2px;font-size:11px;font-weight:700;text-align:center;background:#fff}
+.shot .is-main{background:var(--theme);color:var(--on-theme)}
 .columns{display:grid;gap:14px;align-items:start}
 @media(min-width:820px){.columns{grid-template-columns:400px 1fr}}
 .columns .card{margin:0}
@@ -91,12 +98,14 @@ textarea{resize:vertical}
       <form class="card" id="productForm" novalidate>
         <h2 id="formTitle">Add Product</h2>
 
-        <label class="drop" id="drop">
-          <img id="preview" alt="Photo preview" hidden>
-          <span id="dropText">📷 Drag a photo here, or tap to choose</span>
-          <span class="hint">JPG, PNG or WebP. Resized automatically and uploaded when you save.</span>
-          <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
-        </label>
+        <div id="photoArea">
+          <label class="drop" id="drop">
+            <span id="dropText">📷 Drag photos here, or tap to choose</span>
+            <span class="hint">You can add several. JPG, PNG or WebP, resized automatically and uploaded when you save.</span>
+            <input type="file" id="photo" accept="image/jpeg,image/png,image/webp" multiple>
+          </label>
+          <div class="shots" id="shots"></div>
+        </div>
 
         <label>Product Name *<input type="text" id="name" maxlength="120" required></label>
         <label>Item Code / SKU <span class="hint">(leave blank to auto-generate)</span><input type="text" id="itemCode" maxlength="40"></label>
@@ -140,8 +149,8 @@ textarea{resize:vertical}
   let sb;
   let products = [];
   let editing = null;      // product being edited, or null when adding
-  let photoFile = null;    // newly chosen photo, not yet uploaded
-  let previewUrl = '';
+  let photos = [];         // {url} = already saved, {file, url} = new. The first one is the main photo
+  let saving = false;
   let shownUser = null;
 
   $('title').textContent = `${cfg.shopName} Dashboard`;
@@ -238,32 +247,51 @@ textarea{resize:vertical}
     });
   });
 
-  /* ---- photo ---- */
-  function setPreview(src) {
-    $('preview').src = src || '';
-    $('preview').hidden = !src;
-    $('dropText').textContent = src ? 'Tap or drop to replace the photo' : '📷 Drag a photo here, or tap to choose';
+  /* ---- photos ---- */
+  function renderPhotos() {
+    $('shots').innerHTML = photos.map((p, i) => `
+      <div class="shot${i ? '' : ' main'}" data-i="${i}">
+        <img src="${esc(p.file ? p.url : safeUrl(p.url))}" alt="Photo ${i + 1}">
+        <button type="button" class="remove" data-photo="remove" aria-label="Remove photo ${i + 1}">×</button>
+        ${i ? '<button type="button" class="set" data-photo="main">Set as Main</button>' : '<span class="is-main">Main photo</span>'}
+      </div>`).join('');
+    $('dropText').textContent = photos.length ? '📷 Add more photos' : '📷 Drag photos here, or tap to choose';
   }
 
-  function choosePhoto(file) {
-    if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Please choose a JPG, PNG or WebP photo'); return; }
-    photoFile = file;
-    URL.revokeObjectURL(previewUrl);
-    previewUrl = URL.createObjectURL(file);
-    setPreview(previewUrl);
+  // Frees the temporary previews of new photos
+  const forget = (list) => list.forEach((p) => { if (p.file) URL.revokeObjectURL(p.url); });
+
+  function addPhotos(fileList) {
+    if (saving) { toast('Please wait, still saving…'); return; }
+    const files = Array.from(fileList || []);
+    const images = files.filter((f) => /^image\/(jpeg|png|webp)$/.test(f.type));
+    if (images.length < files.length) toast('Only JPG, PNG or WebP photos can be added');
+    photos.push(...images.map((file) => ({ file, url: URL.createObjectURL(file) })));
+    renderPhotos();
   }
 
-  $('photo').addEventListener('change', (e) => choosePhoto(e.target.files[0]));
-  ['dragenter', 'dragover'].forEach((type) => $('drop').addEventListener(type, (e) => {
+  $('photo').addEventListener('change', (e) => {
+    addPhotos(e.target.files);
+    e.target.value = ''; // lets the same file be picked again after removing it
+  });
+  ['dragenter', 'dragover'].forEach((type) => $('photoArea').addEventListener(type, (e) => {
     e.preventDefault();
     $('drop').classList.add('over');
   }));
-  ['dragleave', 'drop'].forEach((type) => $('drop').addEventListener(type, (e) => {
+  ['dragleave', 'drop'].forEach((type) => $('photoArea').addEventListener(type, (e) => {
     e.preventDefault();
     $('drop').classList.remove('over');
   }));
-  $('drop').addEventListener('drop', (e) => choosePhoto(e.dataTransfer.files[0]));
+  $('photoArea').addEventListener('drop', (e) => addPhotos(e.dataTransfer.files));
+
+  $('shots').addEventListener('click', (e) => {
+    const button = e.target.closest('[data-photo]');
+    if (!button || saving) return;
+    const [picked] = photos.splice(Number(button.closest('.shot').dataset.i), 1);
+    if (button.dataset.photo === 'main') photos.unshift(picked);
+    else forget([picked]);
+    renderPhotos();
+  });
   // Stop the browser opening a photo that misses the box
   ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => e.preventDefault()));
 
@@ -278,6 +306,7 @@ textarea{resize:vertical}
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close(); // frees memory when many large phone photos are saved together
     return new Promise((resolve, reject) => canvas.toBlob(
       (blob) => blob ? resolve(blob) : reject(new Error('Could not read that photo')), 'image/jpeg', 0.84));
   }
@@ -290,10 +319,16 @@ textarea{resize:vertical}
     return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
-  async function removePhoto(url) {
+  async function removeFiles(urls) {
     const marker = `/storage/v1/object/public/${BUCKET}/`;
-    if (!url || !url.includes(marker)) return;
-    await sb.storage.from(BUCKET).remove([decodeURIComponent(url.split(marker)[1])]);
+    const paths = urls.filter((u) => u && u.includes(marker)).map((u) => decodeURIComponent(u.split(marker)[1]));
+    if (paths.length) await sb.storage.from(BUCKET).remove(paths);
+  }
+
+  // Deletes files a product no longer uses, unless another product shows them too
+  async function removeUnused(urls, productId) {
+    const inUse = new Set(products.filter((p) => p.id !== productId).flatMap((p) => p.image_urls));
+    await removeFiles(urls.filter((u) => !inUse.has(u)));
   }
 
   /* ---- product form ---- */
@@ -317,9 +352,10 @@ textarea{resize:vertical}
 
   function resetForm() {
     editing = null;
-    photoFile = null;
+    forget(photos);
+    photos = [];
     $('productForm').reset();
-    setPreview('');
+    renderPhotos();
     fillCategories('');
     $('formTitle').textContent = 'Add Product';
     $('saveBtn').textContent = 'Save product';
@@ -327,6 +363,7 @@ textarea{resize:vertical}
   }
 
   function editProduct(p) {
+    if (saving) { toast('Please wait, still saving…'); return; }
     resetForm();
     editing = p;
     $('name').value = p.name;
@@ -337,14 +374,15 @@ textarea{resize:vertical}
     $('originalPrice').value = p.original_price == null ? '' : p.original_price;
     $('description').value = p.description;
     $('inStock').checked = p.in_stock;
-    setPreview(safeUrl(p.image_url));
+    photos = p.image_urls.map((url) => ({ url }));
+    renderPhotos();
     $('formTitle').textContent = 'Edit Product';
     $('saveBtn').textContent = 'Update product';
     $('cancelBtn').hidden = false;
     $('productForm').scrollIntoView({ behavior: 'smooth' });
   }
 
-  $('cancelBtn').addEventListener('click', resetForm);
+  $('cancelBtn').addEventListener('click', () => { if (!saving) resetForm(); });
 
   function newItemCode() {
     const prefix = (String(cfg.shopName).match(/\b[a-z0-9]/gi) || ['S', 'K']).join('').slice(0, 3).toUpperCase();
@@ -378,20 +416,35 @@ textarea{resize:vertical}
         in_stock: $('inStock').checked
       };
 
+      const chosen = [...photos];
+      const newCount = chosen.filter((p) => p.file).length;
+      const uploaded = [];
+      const urls = [];
+      saving = true;
       $('saveBtn').textContent = 'Saving…';
-      let uploaded = '';
       try {
-        if (photoFile) row.image_url = uploaded = await uploadPhoto(photoFile);
+        // One at a time, to stay gentle on phone memory and slow connections
+        for (const p of chosen) {
+          if (!p.file) { urls.push(p.url); continue; }
+          $('saveBtn').textContent = `Uploading photo ${uploaded.length + 1} of ${newCount}…`;
+          const url = await uploadPhoto(p.file);
+          uploaded.push(url);
+          urls.push(url);
+        }
+        row.image_urls = urls;
+        row.image_url = urls[0] || '';
         const query = current
           ? sb.from('products').update(row).eq('id', current.id)
           : sb.from('products').insert(row);
         changed(await query.select());
       } catch (error) {
-        if (uploaded) await removePhoto(uploaded); // don't leave unused files behind
+        await removeFiles(uploaded); // don't leave unused files behind
         $('saveBtn').textContent = current ? 'Update product' : 'Save product';
         throw error;
+      } finally {
+        saving = false;
       }
-      if (uploaded && current) await removePhoto(current.image_url);
+      if (current) await removeUnused(current.image_urls.filter((u) => !urls.includes(u)), current.id);
       toast(current ? 'Product updated' : 'Product added');
       resetForm();
       await loadProducts();
@@ -419,7 +472,7 @@ textarea{resize:vertical}
         ${safeUrl(p.image_url) ? `<img class="thumb" src="${esc(safeUrl(p.image_url))}" alt="" loading="lazy">` : '<div class="thumb"></div>'}
         <div class="info">
           <b>${esc(p.name)}</b>
-          <p class="meta">${esc([p.item_code, p.category].filter(Boolean).join(' · '))}</p>
+          <p class="meta">${esc([p.item_code, p.category, p.image_urls.length > 1 ? `${p.image_urls.length} photos` : ''].filter(Boolean).join(' · '))}</p>
           <p>${esc(money(p.price))} ${p.original_price > p.price ? `<s class="meta">${esc(money(p.original_price))}</s>` : ''}</p>
           <span class="tag ${p.in_stock ? 'in' : 'out'}">${p.in_stock ? 'In Stock' : 'Out of Stock'}</span>
           ${p.offer_label ? `<span class="tag">${esc(p.offer_label)}</span>` : ''}
@@ -461,7 +514,7 @@ textarea{resize:vertical}
       if (!confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
       busy(button, async () => {
         changed(await sb.from('products').delete().eq('id', p.id).select());
-        await removePhoto(p.image_url);
+        await removeUnused(p.image_urls, p.id);
         if (editing && editing.id === p.id) resetForm();
         toast('Product deleted');
         await loadProducts();
